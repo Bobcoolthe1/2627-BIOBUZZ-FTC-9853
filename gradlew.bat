@@ -19,6 +19,12 @@ set APP_HOME=%DIRNAME%
 @rem Find java.exe
 if defined JAVA_HOME goto findJavaFromJavaHome
 
+@rem Android Studio installs a compatible JDK even when JAVA_HOME is not configured.
+if defined ProgramFiles if exist "%ProgramFiles%\Android\Android Studio\jbr\bin\java.exe" (
+    set JAVA_HOME=%ProgramFiles%\Android\Android Studio\jbr
+    goto findJavaFromJavaHome
+)
+
 set JAVA_EXE=java.exe
 %JAVA_EXE% -version >NUL 2>&1
 if "%ERRORLEVEL%" == "0" goto init

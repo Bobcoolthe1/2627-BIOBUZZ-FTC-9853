@@ -1,5 +1,6 @@
 package org.firstinspires.ftc.teamcode;
 
+import com.qualcomm.hardware.dfrobot.HuskyLens;
 import com.qualcomm.hardware.gobilda.GoBildaPinpointDriver;
 import com.qualcomm.hardware.limelightvision.Limelight3A;
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
@@ -34,7 +35,9 @@ public class BasicAuto extends LinearOpMode {
     private DcMotorEx frontLeft, frontRight, backLeft, backRight;
     private DcMotorEx outtake, intake, conveyor;
     private CRServoImplEx outtakeLeft, outtakeRight, outtakeMiddle;
+    private ServoImplEx turretServo;
     private Limelight3A limelight;
+    private HuskyLens huskylens;
     private GoBildaPinpointDriver OP;
     private VoltageSensor VS;
     private boolean red = true;
@@ -107,9 +110,10 @@ public class BasicAuto extends LinearOpMode {
                 OP,
                 VS,
                 limelight,
+                turretServo,
+                huskylens,
                 type,
                 red,
-                tag,
                 pollenEquation,
                 nectarEquation
         );

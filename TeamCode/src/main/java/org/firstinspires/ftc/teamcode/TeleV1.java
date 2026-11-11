@@ -1,5 +1,6 @@
 package org.firstinspires.ftc.teamcode;
 
+import com.qualcomm.hardware.dfrobot.HuskyLens;
 import com.qualcomm.hardware.gobilda.GoBildaPinpointDriver;
 import com.qualcomm.hardware.limelightvision.Limelight3A;
 import com.qualcomm.hardware.motors.GoBILDA5201Series;
@@ -36,6 +37,8 @@ public class TeleV1 extends LinearOpMode {
     private DcMotorEx frontLeft, frontRight, backLeft, backRight;
     private DcMotorEx outtake, intake, conveyor;
     private CRServoImplEx outtakeLeft, outtakeRight, outtakeMiddle;
+    private ServoImplEx turretServo;
+    private HuskyLens huskylens;
     private Limelight3A limelight;
     private GoBildaPinpointDriver OP;
     private VoltageSensor VS;
@@ -119,9 +122,10 @@ public class TeleV1 extends LinearOpMode {
                 OP,
                 VS,
                 limelight,
+                turretServo,
+                huskylens,
                 type,
                 red,
-                tag,
                 pollenEquation,
                 nectarEquation
         );

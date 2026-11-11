@@ -1,4 +1,5 @@
 package org.firstinspires.ftc.teamcode;
+import com.qualcomm.hardware.dfrobot.HuskyLens;
 import com.qualcomm.hardware.limelightvision.LLResult;
 import com.qualcomm.hardware.limelightvision.LLResultTypes;
 import com.qualcomm.hardware.limelightvision.Limelight3A;
@@ -19,6 +20,7 @@ import org.firstinspires.ftc.robotcore.external.navigation.CurrentUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.Pose2D;
 import org.firstinspires.ftc.robotcore.external.navigation.UnnormalizedAngleUnit;
+import com.qualcomm.hardware.dfrobot.HuskyLens;
 
 import java.util.ArrayList;
 import java.util.ArrayDeque;
@@ -27,6 +29,7 @@ public class Master{
     private final LinearOpMode opmode;
     private final DcMotorEx frontLeft, frontRight, backLeft, backRight, outtake, intake, conveyor;
     private final CRServoImplEx outtakeMiddle, outtakeLeft, outtakeRight;
+    private final ServoImplEx turretServo;
     private boolean red;
     private boolean type;
     private boolean state = false;
@@ -34,10 +37,15 @@ public class Master{
     private double pollenEquation, nectarEquation;
     GoBildaPinpointDriver OP;
     private Limelight3A limelight;
+    private HuskyLens huskyLens;
     VoltageSensor batteryVoltage;
     //Movement Constants
     private final double positionTolerance = 0.5;
     private final double angleTolerance = 1;
+
+    //Aim Constants
+    private double GoalX = 0;
+    private double GoalY = 0;
     public Master(LinearOpMode opmode,
                       DcMotorEx frontLeft,
                       DcMotorEx frontRight,
@@ -52,9 +60,10 @@ public class Master{
                       GoBildaPinpointDriver OP,
                       VoltageSensor batteryVoltage,
                       Limelight3A limelight,
+                      ServoImplEx turretServo,
+                      HuskyLens huskyLens,
                       boolean type,
                       boolean red,
-                      double tag,
                       double pollenEquation,
                       double nectarEquation
     ){
@@ -72,9 +81,10 @@ public class Master{
         this.OP = OP;
         this.batteryVoltage = batteryVoltage;
         this.limelight = limelight;
+        this.huskyLens = huskyLens;
+        this.turretServo = turretServo;
         this.type = type;
         this.red = red;
-        this.tag = tag;
         this.pollenEquation = pollenEquation;
         this.nectarEquation = nectarEquation;
     }
@@ -215,6 +225,52 @@ public class Master{
                 opmode.telemetry.addData("Error",error);
                 opmode.telemetry.update();
             }
+        }
+    }
+    public void turret(){
+        turretCam();
+
+        OP.update();
+        Pose2D op = OP.getPosition();
+        double heading = -op.getHeading(AngleUnit.RADIANS);
+        double currentX = -op.getY(DistanceUnit.INCH);
+        double currentY = -op.getX(DistanceUnit.INCH);
+
+        double angle = Math.atan2(GoalX - currentX, GoalY - currentY);
+        while (angle < 0){
+            angle += 360;
+        }
+        while (angle > 360){
+            angle -= 360;
+        }
+
+        turretServo.setPosition(angle/360);
+    }
+    public void turretCam(){
+        ArrayList<Integer> tag = new ArrayList<>();
+        int pos = 0;
+
+        HuskyLens.Block[] blocks = huskyLens.blocks();
+        for (int i = 0; i < blocks.length; i++) {
+            int value = blocks[i].id;
+            tag.add(value);
+        }
+
+        if (tag.contains(0) || tag.contains(1) || tag.contains(2) || tag.contains(3)){
+            GoalX = 10;
+            GoalY = 10;
+        }
+        if (tag.contains(4) || tag.contains(5) || tag.contains(6) || tag.contains(7)){
+            GoalX = 10;
+            GoalY = 10;
+        }
+        if (tag.contains(8) || tag.contains(9) || tag.contains(10) || tag.contains(11)){
+            GoalX = 10;
+            GoalY = 10;
+        }
+        if (tag.contains(12) || tag.contains(13) || tag.contains(14) || tag.contains(15)){
+            GoalX = 10;
+            GoalY = 10;
         }
     }
     public int ballColor(){
