@@ -45,8 +45,8 @@ public class BasicAuto extends LinearOpMode {
     //type - true = pollen
     //type - false = nectar
     private double tag = 0;
-    private double pollenEquation = 2000;
-    private double nectarEquation = 1800;
+    private double pollenEquation = 1700;
+    private double nectarEquation = 1700;
 
     @Override
     public void runOpMode() {

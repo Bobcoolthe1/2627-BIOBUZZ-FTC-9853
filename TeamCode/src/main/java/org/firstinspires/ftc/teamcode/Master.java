@@ -30,8 +30,7 @@ public class Master{
     private final DcMotorEx frontLeft, frontRight, backLeft, backRight, outtake, intake, conveyor;
     private final CRServoImplEx outtakeMiddle, outtakeLeft, outtakeRight;
     private final ServoImplEx turretServo;
-    private boolean red;
-    private boolean type;
+    private boolean red,type,ready;
     private boolean state = false;
     public double tag;
     private double pollenEquation, nectarEquation;
@@ -44,62 +43,9 @@ public class Master{
     private final double angleTolerance = 1;
 
     //Aim Constants
-    private double GoalX = 0;
-    private double GoalY = 0;
-    public Master(LinearOpMode opmode,
-                      DcMotorEx frontLeft,
-                      DcMotorEx frontRight,
-                      DcMotorEx backLeft,
-                      DcMotorEx backRight,
-                      DcMotorEx outtake,
-                      DcMotorEx intake,
-                      CRServoImplEx outtakeMiddle,
-                      DcMotorEx conveyor,
-                      CRServoImplEx outtakeLeft,
-                      CRServoImplEx outtakeRight,
-                      GoBildaPinpointDriver OP,
-                      VoltageSensor batteryVoltage,
-                      Limelight3A limelight,
-                      ServoImplEx turretServo,
-                      HuskyLens huskyLens,
-                      boolean type,
-                      boolean red,
-                      double pollenEquation,
-                      double nectarEquation
-    ){
-        this.opmode = opmode;
-        this.frontLeft = frontLeft;
-        this.frontRight = frontRight;
-        this.backLeft = backLeft;
-        this.backRight = backRight;
-        this.outtake = outtake;
-        this.intake = intake;
-        this.outtakeMiddle = outtakeMiddle;
-        this.conveyor = conveyor;
-        this.outtakeLeft = outtakeLeft;
-        this.outtakeRight = outtakeRight;
-        this.OP = OP;
-        this.batteryVoltage = batteryVoltage;
-        this.limelight = limelight;
-        this.huskyLens = huskyLens;
-        this.turretServo = turretServo;
-        this.type = type;
-        this.red = red;
-        this.pollenEquation = pollenEquation;
-        this.nectarEquation = nectarEquation;
-    }
-    public void setPollenEquation(double value) {
-        this.pollenEquation = value;
-    }
-    public void setNectarEquation(double value) {
-        this.nectarEquation = value;
-    }
-    public double getPollenEquation() {
-        return pollenEquation;
-    }
-    public double getNectarEquation() {
-        return nectarEquation;
-    }
+    private double GoalX = 10;
+    private double GoalY = 10;
+
     public void cords(double X, double Y, double Degrees) {
         double powerScale;
         while (opmode.opModeIsActive()) {
@@ -108,13 +54,13 @@ public class Master{
 
             double heading = -op.getHeading(AngleUnit.RADIANS);
             double currentX = -op.getY(DistanceUnit.INCH);
-            double currentY = -op.getX(DistanceUnit.INCH);
+            double currentY = op.getX(DistanceUnit.INCH);
 
             double deltaX = X - currentX;
             double deltaY = Y - currentY;
             double distance = Math.hypot(deltaX, deltaY);
-            double dirX = deltaX / distance;
-            double dirY = deltaY / distance;
+            double dirX = distance > 1e-6 ? deltaX / distance : 0;
+            double dirY = distance > 1e-6 ? deltaY / distance : 0;
 
             double cosH = Math.cos(heading);
             double sinH = Math.sin(heading);
@@ -139,7 +85,7 @@ public class Master{
 
             //Turn
             double headingDegrees = -op.getHeading(AngleUnit.DEGREES);
-            double error = Degrees - headingDegrees;
+            double error = wrapAngle(Degrees - headingDegrees);
 
             double turnScale = 0.008*Math.abs(error) + 0.18;
             turnScale = Math.min(1, turnScale);
@@ -192,100 +138,44 @@ public class Master{
         opmode.telemetry.addData("Velocity (deg/s)", a);
         opmode.telemetry.addData("Velocity (tick/s)", b);
     }
-    double equation;
-    long sleep;
-    public void outtake(int[] array) {
-        for (int i = 0; i < array.length; i++) {
-
-            equation = (array[i] == 0) ? pollenEquation : nectarEquation;
-            outtake.setVelocity(equation);
-
-            while(opmode.opModeIsActive()) {
-
-                double vel = outtake.getVelocity();
-                double threshold = 15; // Increased threshold for stability
-                double error = Math.abs(equation - vel);
-
-                if (error < threshold) {
-                    outtakeMiddle.setPower(1);
-                    conveyor.setPower(1);
-                    opmode.telemetry.addLine("Outtaking");
-                    sleep = (array[i] == 0) ? 450 : 300;
-                    opmode.sleep(sleep);
-                    outtake.setVelocity(0);
-                    outtakeMiddle.setPower(0);
-                    conveyor.setPower(0);
-                    break;
-                }
-                if(opmode.gamepad2.x){
-                    break;
-                }
-                opmode.telemetry.addData("Target",equation);
-                opmode.telemetry.addData("Current",vel);
-                opmode.telemetry.addData("Error",error);
-                opmode.telemetry.update();
-            }
-        }
-    }
-    public void turret(){
-        turretCam();
-
+    public void hivedetect(){
         OP.update();
         Pose2D op = OP.getPosition();
-        double heading = -op.getHeading(AngleUnit.RADIANS);
-        double currentX = -op.getY(DistanceUnit.INCH);
-        double currentY = -op.getX(DistanceUnit.INCH);
+        double currentY = op.getX(DistanceUnit.INCH);
 
-        double angle = Math.atan2(GoalX - currentX, GoalY - currentY);
-        while (angle < 0){
-            angle += 360;
+        if(red) {
+            if(currentY > 60){
+               GoalX = 0;
+               GoalY = 0;
+            }else{
+                GoalX = 0;
+                GoalY = 0;
+            }
         }
-        while (angle > 360){
-            angle -= 360;
-        }
-
-        turretServo.setPosition(angle/360);
-    }
-    public void turretCam(){
-        ArrayList<Integer> tag = new ArrayList<>();
-        int pos = 0;
-
-        HuskyLens.Block[] blocks = huskyLens.blocks();
-        for (int i = 0; i < blocks.length; i++) {
-            int value = blocks[i].id;
-            tag.add(value);
-        }
-
-        if (tag.contains(0) || tag.contains(1) || tag.contains(2) || tag.contains(3)){
-            GoalX = 10;
-            GoalY = 10;
-        }
-        if (tag.contains(4) || tag.contains(5) || tag.contains(6) || tag.contains(7)){
-            GoalX = 10;
-            GoalY = 10;
-        }
-        if (tag.contains(8) || tag.contains(9) || tag.contains(10) || tag.contains(11)){
-            GoalX = 10;
-            GoalY = 10;
-        }
-        if (tag.contains(12) || tag.contains(13) || tag.contains(14) || tag.contains(15)){
-            GoalX = 10;
-            GoalY = 10;
+        if(!red) {
+            if(currentY > 60){
+                GoalX = 0;
+                GoalY = 0;
+            }else{
+                GoalX = 0;
+                GoalY = 0;
+            }
         }
     }
     public int ballColor(){
-        int ballResult = 4;
-        for (int i = 0; i <= 2; i++){
-            if(i == 0){
-                ballResult = 3;
-            }
-            limelight.pipelineSwitch(i);
-            opmode.sleep(50);
-
-            LLResult result = limelight.getLatestResult();
-            if (result != null && result.isValid()) {
-                ballResult = i;
-                break;
+        LLResult result = limelight.getLatestResult();
+        if (result == null) {
+            opmode.telemetry.addLine("None");
+            return -1;
+        }
+        int ballResult = -1;
+        double[] pythonOut = result.getPythonOutput();
+        if (pythonOut != null && pythonOut.length > 0 && pythonOut[0] >= 0) {
+            ballResult = (int) Math.round(pythonOut[0]);
+        } else {
+            if (result.getClassifierResults() != null
+                    && !result.getClassifierResults().isEmpty()) {
+                ballResult = result.getClassifierResults().get(0).getClassId();
             }
         }
         if(ballResult == 0){
@@ -308,5 +198,279 @@ public class Master{
     public void locChange(double x, double y, double heading){
         Pose2D start = new Pose2D(DistanceUnit.INCH,-y,-x,AngleUnit.DEGREES,heading);
         OP.setPosition(start);
+    }
+    public void setReady(boolean ready) {
+        this.ready = ready;
+    }
+    public void setPollenVelocity(double velocity) {
+        this.pollenEquation = velocity;
+    }
+    public void setNectarVelocity(double velocity) {
+        this.nectarEquation = velocity;
+    }
+    public void outtake(int[] balls) {
+        if (balls == null || balls.length == 0) {
+            outtakeState = OuttakeState.POLLEN;
+            ready = true;
+            while (opmode.opModeIsActive() && outtakeState != OuttakeState.OFF) {
+                updateOuttake();
+                opmode.idle();
+            }
+            return;
+        }
+
+        for (int ball : balls) {
+            if (ball == 1) {
+                outtakeState = OuttakeState.NECTAR;
+            } else {
+                outtakeState = OuttakeState.POLLEN;
+            }
+            ready = true;
+            while (opmode.opModeIsActive() && outtakeState != OuttakeState.OFF) {
+                updateOuttake();
+                opmode.idle();
+            }
+        }
+    }
+    public double map(double value,
+                             double inMin, double inMax,
+                             double outMin, double outMax) {
+        return (value - inMin) * (outMax - outMin)
+                / (inMax - inMin) + outMin;
+    }
+    public void updateTurret() {
+        Pose2D op = OP.getPosition();
+        double robotHeading = -op.getHeading(AngleUnit.DEGREES);
+        double currentX = -op.getY(DistanceUnit.INCH);
+        double currentY = op.getX(DistanceUnit.INCH);
+
+
+        double dis = 5.118; //Distance in inches of turret center from robot center
+        double TURRET_ANGLE_FROM_CENTER = 200; //Degree offest of turret from (0-360)
+        double angle = wrapAngle(unwrapAngle(robotHeading) + TURRET_ANGLE_FROM_CENTER);
+
+        double offestX = dis * Math.cos(Math.toRadians(angle));
+        double offestY = dis * Math.sin(Math.toRadians(angle));
+
+        double turretX = currentX + offestX;
+        double turretY = currentY + offestY;
+
+        hivedetect();
+        double goalAngle = Math.toDegrees(
+                Math.atan2(GoalY - turretY, GoalX - turretX)
+        );
+
+        /*
+        double zeroOffest = 90; //I would guess until right.
+        double turretAngle = goalAngle - robotHeading + zeroOffest;
+
+        turretAngle = wrapAngle(turretAngle);
+
+        double max = 0.888; //Pos at 360, u will need to find
+        double pos = ((turretAngle + 180) / 360.0) * max;
+
+        pos = Math.max(0, Math.min(max, pos));
+         */
+
+        double turretAngle = wrapAngle(goalAngle - robotHeading + 90);
+        double max = 0.888;
+        double pos = ((turretAngle + 180) / 360.0) * max;
+        pos = Math.max(0, Math.min(max, pos));
+        turretServo.setPosition(pos);
+
+        opmode.telemetry.addData("TurretAngle", angle);
+        opmode.telemetry.addData("GoalAngle", goalAngle);
+        opmode.telemetry.addData("Servo Pos", pos);
+        opmode.telemetry.addData("RobotPos:", "(%.2f, %.2f)", currentX, currentY);
+        opmode.telemetry.addData("TurretPos:", "(%.2f, %.2f)", turretX, turretY);
+    }
+    public static double wrapAngle(double angle) {
+        while(angle > 180) {
+            angle -= 360;
+        }
+        while(angle <= -180) {
+            angle += 360;
+        }
+        return angle;
+    }
+    public static double unwrapAngle(double angle) {
+        if(angle < 0) {
+            angle += 360;
+        }
+        return angle;
+    }
+
+    public enum OuttakeState {
+        OFF,
+        IDLE,
+        EXPEL,
+        POLLEN,
+        NECTAR,
+        SHOT
+    }
+    public OuttakeState outtakeState = OuttakeState.IDLE;
+    private final ElapsedTime timer = new ElapsedTime();
+    double outtakeVelocity;
+    double outtakeThreshold; // Threshold for stability
+    double outtakeError;
+    double shotTime = 0;
+    public void updateOuttake(){
+        switch (outtakeState) {
+            case OFF:
+                outtake.setPower(0);
+                conveyor.setPower(0);
+                outtakeMiddle.setPower(0);
+                break;
+            case IDLE:
+                outtake.setPower(0);
+                conveyor.setPower(0);
+                outtakeMiddle.setPower(0);
+                break;
+            case EXPEL:
+                outtake.setPower(-1);
+                conveyor.setPower(-1);
+                outtakeMiddle.setPower(-1);
+                break;
+            case POLLEN:
+                intakeState = intakeState.OFF;
+                shotTime = 2.5;
+                conveyor.setPower(0);
+                outtake.setVelocity(pollenEquation);
+
+                outtakeVelocity = outtake.getVelocity();
+                outtakeThreshold = 15; // Threshold for stability
+                outtakeError = Math.abs(pollenEquation - outtakeVelocity);
+
+                if (outtakeError < outtakeThreshold && ready){
+                    timer.reset();
+                    outtakeState = OuttakeState.SHOT;
+                }
+                break;
+            case NECTAR:
+                intakeState = intakeState.OFF;
+                shotTime = 2.5;
+                conveyor.setPower(0);
+                outtake.setVelocity(nectarEquation);
+
+                outtakeVelocity = outtake.getVelocity();
+                outtakeThreshold = 15; // Threshold for stability
+                outtakeError = Math.abs(nectarEquation - outtakeVelocity);
+
+                if (outtakeError < outtakeThreshold && ready) {
+                    timer.reset();
+                    outtakeState = OuttakeState.SHOT;
+                }
+                break;
+            case SHOT:
+                outtakeMiddle.setPower(1);
+                conveyor.setPower(1);
+
+                if(timer.seconds() > shotTime){
+                    ready = false;
+                    outtakeState = OuttakeState.OFF;
+                }
+                break;
+        }
+    }
+
+    public enum IntakeState {
+        OFF,
+        IDLE,
+        EXPEL,
+        INTAKE
+    }
+    public IntakeState intakeState = IntakeState.IDLE;
+    public void updateIntake(){
+        switch (intakeState) {
+            case OFF:
+                intake.setPower(0);
+                break;
+            case IDLE:
+                intake.setPower(0);
+                break;
+            case EXPEL:
+                conveyor.setPower(-1);
+                intake.setPower(-1);
+                break;
+            case INTAKE:
+                conveyor.setPower(1);
+                intake.setPower(1);
+                outtakeMiddle.setPower(-1);
+                break;
+        }
+    }
+
+    public Master(LinearOpMode opmode,
+                  DcMotorEx frontLeft,
+                  DcMotorEx frontRight,
+                  DcMotorEx backLeft,
+                  DcMotorEx backRight,
+                  DcMotorEx outtake,
+                  DcMotorEx intake,
+                  CRServoImplEx outtakeMiddle,
+                  DcMotorEx conveyor,
+                  CRServoImplEx outtakeLeft,
+                  CRServoImplEx outtakeRight,
+                  GoBildaPinpointDriver OP,
+                  VoltageSensor batteryVoltage,
+                  Limelight3A limelight,
+                  ServoImplEx turretServo,
+                  HuskyLens huskyLens,
+                  boolean type,
+                  boolean red,
+                  boolean ready,
+                  double pollenEquation,
+                  double nectarEquation
+
+
+    ){
+        this.opmode = opmode;
+        this.frontLeft = frontLeft;
+        this.frontRight = frontRight;
+        this.backLeft = backLeft;
+        this.backRight = backRight;
+        this.outtake = outtake;
+        this.intake = intake;
+        this.outtakeMiddle = outtakeMiddle;
+        this.conveyor = conveyor;
+        this.outtakeLeft = outtakeLeft;
+        this.outtakeRight = outtakeRight;
+        this.OP = OP;
+        this.batteryVoltage = batteryVoltage;
+        this.limelight = limelight;
+        this.huskyLens = huskyLens;
+        this.turretServo = turretServo;
+        this.type = type;
+        this.red = red;
+        this.ready = ready;
+        this.pollenEquation = pollenEquation;
+        this.nectarEquation = nectarEquation;
+    }
+
+    public Master(LinearOpMode opmode,
+                  DcMotorEx frontLeft,
+                  DcMotorEx frontRight,
+                  DcMotorEx backLeft,
+                  DcMotorEx backRight,
+                  DcMotorEx outtake,
+                  DcMotorEx intake,
+                  CRServoImplEx outtakeMiddle,
+                  DcMotorEx conveyor,
+                  CRServoImplEx outtakeLeft,
+                  CRServoImplEx outtakeRight,
+                  GoBildaPinpointDriver OP,
+                  VoltageSensor batteryVoltage,
+                  Limelight3A limelight,
+                  ServoImplEx turretServo,
+                  HuskyLens huskyLens,
+                  boolean type,
+                  boolean red,
+                  double pollenEquation,
+                  double nectarEquation) {
+        this(opmode, frontLeft, frontRight, backLeft, backRight,
+                outtake, intake, outtakeMiddle, conveyor,
+                outtakeLeft, outtakeRight, OP, batteryVoltage,
+                limelight, turretServo, huskyLens, type, red, false,
+                pollenEquation, nectarEquation);
     }
 }

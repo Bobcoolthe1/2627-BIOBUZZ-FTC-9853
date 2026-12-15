@@ -1,6 +1,5 @@
 package org.firstinspires.ftc.teamcode;
-
-import com.qualcomm.hardware.motors.RevRobotics20HdHexMotor;
+import com.qualcomm.hardware.motors.GoBILDA5201Series;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.hardware.DcMotor;
@@ -25,7 +24,7 @@ public class outtakeTest extends LinearOpMode {
 
         outtake = hardwareMap.get(DcMotorEx.class, "O");
         outtake.setDirection(DcMotorSimple.Direction.REVERSE);
-        outtake.setMotorType(MotorConfigurationType.getMotorType(RevRobotics20HdHexMotor.class));
+        outtake.setMotorType(MotorConfigurationType.getMotorType(GoBILDA5201Series.class));
         outtake.setCurrentAlert(5000.0, CurrentUnit.MILLIAMPS);
         outtake.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
         outtake.setMode(DcMotor.RunMode.RUN_USING_ENCODER);

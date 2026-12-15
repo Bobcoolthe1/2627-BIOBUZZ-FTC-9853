@@ -31,9 +31,11 @@ import com.qualcomm.hardware.limelightvision.LLResult;
 import com.qualcomm.hardware.limelightvision.LLResultTypes;
 import com.qualcomm.hardware.limelightvision.Limelight3A;
 
-@TeleOp(name = "Tele",group = "1")
-public class TeleV1 extends LinearOpMode {
+import java.lang.reflect.Array;
 
+@TeleOp(name = "Tele",group = "1")
+public class
+TeleV2 extends LinearOpMode {
     private DcMotorEx frontLeft, frontRight, backLeft, backRight;
     private DcMotorEx outtake, intake, conveyor;
     private CRServoImplEx outtakeLeft, outtakeRight, outtakeMiddle;
@@ -42,18 +44,34 @@ public class TeleV1 extends LinearOpMode {
     private Limelight3A limelight;
     private GoBildaPinpointDriver OP;
     private VoltageSensor VS;
+
+    //Master Variables
     private boolean red = true;
     private boolean type = true;
-    //type - true = pollen
-    //type - false = nectar
+    private boolean ready = false;
     private double tag = 0;
+    private double pollenEquation = 1810;
+    private double nectarEquation = 1800;
+    private boolean expel = false;
+
+    //Toggle Variables
     private boolean intakeOn = false;
     private boolean lastButton1 = false;
+    private boolean lastA = false;
+    private boolean lastB = false;
+    private boolean lastDpadLeft = false;
+    private boolean lastDpadRight = false;
+    private boolean lastDpadUp = false;
+    private boolean lastDpadDown = false;
     private boolean outtakeOn = false;
     private boolean lastButton2 = false;
+    private boolean controllerOn = false;
+    private boolean lastButton3 = false;
 
-    private double pollenEquation = 2000;
-    private double nectarEquation = 1810;
+    // Tele-Op Variables
+    private double y = 0;
+    private double x = 0;
+    private double rx = 0;
 
     @Override
     public void runOpMode() {
@@ -67,12 +85,13 @@ public class TeleV1 extends LinearOpMode {
         backRight.setDirection(DcMotorSimple.Direction.REVERSE);
         frontLeft.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
         backLeft.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
-        backLeft.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
         frontRight.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
+        backRight.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
 
         outtake = hardwareMap.get(DcMotorEx.class, "O");
-        outtake.setDirection(DcMotorSimple.Direction.REVERSE);
+        outtake.setDirection(DcMotorSimple.Direction.FORWARD);
         outtake.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
+        //TODO: Find Optimal values
         // P=15 (Aggressive response), I=3 (Correction), D=0, F=11.7 (Calculated for REV HD Hex)
         outtake.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
 
@@ -80,11 +99,8 @@ public class TeleV1 extends LinearOpMode {
         intake.setDirection(DcMotorSimple.Direction.REVERSE);
         intake.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
 
-        /*
-        Increase P - If take to long to reach speed
-        Decrease P - If it oscillates
-        Increase D - If it overshoots
-         */
+        conveyor = hardwareMap.get(DcMotorEx.class,"CS");
+        conveyor.setDirection(CRServo.Direction.REVERSE);
 
         outtakeMiddle = hardwareMap.get(CRServoImplEx.class,"OM");
         outtakeMiddle.setDirection(CRServo.Direction.REVERSE);
@@ -92,17 +108,17 @@ public class TeleV1 extends LinearOpMode {
         outtakeLeft.setDirection(CRServo.Direction.FORWARD);
         outtakeRight = hardwareMap.get(CRServoImplEx.class,"OR");
         outtakeRight.setDirection(CRServo.Direction.FORWARD);
-        conveyor = hardwareMap.get(DcMotorEx.class,"CS");
-        conveyor.setDirection(CRServo.Direction.REVERSE);
+        turretServo = hardwareMap.get(ServoImplEx.class,"TS");
+        turretServo.setDirection(Servo.Direction.FORWARD);
 
         limelight = hardwareMap.get(Limelight3A.class, "limelight");
         limelight.pipelineSwitch(0);
         limelight.start();
 
         OP = hardwareMap.get(GoBildaPinpointDriver.class, "OP");
-        OP.setOffsets(-88.6, -159.4, DistanceUnit.MM);
+        OP.setOffsets(-159.4, -88.6, DistanceUnit.MM);
         OP.setEncoderResolution(GoBildaPinpointDriver.GoBildaOdometryPods.goBILDA_4_BAR_POD);
-        OP.setEncoderDirections(GoBildaPinpointDriver.EncoderDirection.FORWARD, GoBildaPinpointDriver.EncoderDirection.FORWARD);
+        OP.setEncoderDirections(GoBildaPinpointDriver.EncoderDirection.REVERSED, GoBildaPinpointDriver.EncoderDirection.REVERSED);
         OP.resetPosAndIMU();
 
         VS = hardwareMap.voltageSensor.iterator().next();
@@ -126,6 +142,7 @@ public class TeleV1 extends LinearOpMode {
                 huskylens,
                 type,
                 red,
+                ready,
                 pollenEquation,
                 nectarEquation
         );
@@ -133,114 +150,122 @@ public class TeleV1 extends LinearOpMode {
         waitForStart();
 
         while (opModeIsActive()) {
+            //Toggles between Controller Orientation
+            if (gamepad1.left_bumper && !lastButton3) {
+                controllerOn = !controllerOn;
+            }
+            lastButton3 = gamepad1.left_bumper;
+            if (controllerOn) {
+                y  = -gamepad1.left_stick_y;
+                x  = gamepad1.left_stick_x;
+                rx = gamepad1.right_stick_x;
+            } else {
+                y  = -gamepad1.right_stick_y;
+                x  = gamepad1.right_stick_x;
+                rx = gamepad1.left_stick_x;
+            }
 
-            double y  = -gamepad1.right_stick_y;
-            double x  = gamepad1.right_stick_x;
-            double rx = gamepad1.left_stick_x;
-
+            //Basic Mecnuam Code (Not Field Centric)
             double frontLeftPower  = y + x + rx;
             double backLeftPower   = y - x + rx;
             double frontRightPower = y - x - rx;
             double backRightPower  = y + x - rx;
-
             double max = Math.max(1.0,
                     Math.max(Math.abs(frontLeftPower),
                             Math.max(Math.abs(backLeftPower),
                                     Math.max(Math.abs(frontRightPower),
                                             Math.abs(backRightPower)))));
-
             frontLeft.setPower(frontLeftPower / max);
             backLeft.setPower(backLeftPower / max);
             frontRight.setPower(frontRightPower / max);
             backRight.setPower(backRightPower / max);
 
-            //Outtake
-            if(gamepad1.dpad_left){
-                //Pollen
-                master.outtake(new int[]{0});
+            //Outtakes Pollen
+            //This works by waiting for a second press of the "a" button to allow for the pollen to get shot
+            if(gamepad1.a && !lastA && master.outtakeState != Master.OuttakeState.SHOT){
+                if(master.outtakeState == Master.OuttakeState.POLLEN){
+                    master.setReady(true);
+                }else{
+                    master.setReady(false);
+                    master.outtakeState = Master.OuttakeState.POLLEN;
+                }
             }
-            if(gamepad1.dpad_right){
-                //Nectar
-                master.outtake(new int[]{1});
-            }
-            if (gamepad1.b && !lastButton2) {
-                outtakeOn = !outtakeOn;
-            }
-            lastButton2 = gamepad1.b;
+            lastA = gamepad1.a;
 
-            //Intake
-            if (gamepad1.a && !lastButton1) {
+            //Outtakes Nectar
+            //This works by waiting for a second press of the "a" button to allow for the nectar to get shot.
+            if(gamepad1.b && !lastB && master.outtakeState != Master.OuttakeState.SHOT){
+                if(master.outtakeState == Master.OuttakeState.NECTAR){
+                    master.setReady(true);
+                }else{
+                    master.setReady(false);
+                    master.outtakeState = Master.OuttakeState.NECTAR;
+                }
+            }
+            lastB = gamepad1.b;
+
+            //Turns Intake (ON/OFF)
+            if (gamepad1.y && !lastButton1) {
                 intakeOn = !intakeOn;
             }
-            lastButton1 = gamepad1.a;
-
-            boolean reverseFeed = gamepad1.right_trigger > 0.2;
-            if (reverseFeed) {
-                outtake.setPower(-0.4);
-                outtakeMiddle.setPower(-0.75);
-                conveyor.setPower(-1);
-                intake.setPower(-1);
+            lastButton1 = gamepad1.y;
+            if (intakeOn) {
+                master.intakeState = Master.IntakeState.INTAKE;
             } else {
-                outtake.setPower(0);
-
-                //Conveyor Control
-                if (intakeOn || outtakeOn) {
-                    conveyor.setPower(1);
-                } else {
-                    conveyor.setPower(0.5);
-                }
-
-                //Outtake Middle Control
-                if(intakeOn && outtakeOn){
-                    outtakeMiddle.setPower(1);
-                }
-                if(!intakeOn && !outtakeOn){
-                    outtakeMiddle.setPower(-0.4);
-                }
-                if(!intakeOn && outtakeOn){
-                    outtakeMiddle.setPower(1);
-                }
-                if(intakeOn && !outtakeOn){
-                    outtakeMiddle.setPower(-0.5);
-                }
-
-                //Intake Motor Control
-                if(intakeOn && outtakeOn){
-                    intake.setPower(0);
-                }
-                if(!intakeOn && !outtakeOn){
-                    intake.setPower(0);
-                }
-                if(!intakeOn && outtakeOn){
-                    intake.setPower(0);
-                }
-                if(intakeOn && !outtakeOn){
-                    intake.setPower(1);
-                }
+                master.intakeState = Master.IntakeState.OFF;
             }
 
-            if(gamepad2.dpad_up){
-                nectarEquation += 10;
-                sleep(100);
+            //Allows second drivers to change the shotting equation for the balls.
+            if(gamepad2.dpad_left && !lastDpadLeft){
+                pollenEquation = pollenEquation - 10;
+                master.setPollenVelocity(pollenEquation);
             }
-            if(gamepad2.dpad_down){
-                nectarEquation -= 10;
-                sleep(100);
+            lastDpadLeft = gamepad2.dpad_left;
+            if(gamepad2.dpad_right && !lastDpadRight){
+                pollenEquation = pollenEquation + 10;
+                master.setPollenVelocity(pollenEquation);
             }
-            if(gamepad2.dpad_left){
-                pollenEquation -= 10;
-                sleep(100);
+            lastDpadRight = gamepad2.dpad_right;
+            if(gamepad2.dpad_up && !lastDpadUp){
+                nectarEquation = nectarEquation + 10;
+                master.setNectarVelocity(nectarEquation);
             }
-            if(gamepad2.dpad_right){
-                pollenEquation += 10;
-                sleep(100);
+            lastDpadUp = gamepad2.dpad_up;
+            if(gamepad2.dpad_down && !lastDpadDown){
+                nectarEquation = nectarEquation - 10;
+                master.setNectarVelocity(nectarEquation);
+            }
+            lastDpadDown = gamepad2.dpad_down;
+
+            //Expels the balls.
+            if(gamepad2.left_bumper){
+                master.outtakeState = Master.OuttakeState.EXPEL;
+                master.intakeState = Master.IntakeState.EXPEL;
+            }
+            if(gamepad2.right_bumper){
+                master.outtakeState = Master.OuttakeState.OFF;
+                master.intakeState = Master.IntakeState.OFF;
             }
 
-            master.setPollenEquation(pollenEquation);
-            master.setNectarEquation(nectarEquation);
+            //Enums from the MASTER file
+            master.updateOuttake();
+            master.updateIntake();
+            master.updateTurret();
 
-            telemetry.addData("Pollen Equation", pollenEquation);
-            telemetry.addData("Nectar Equation", nectarEquation);
+
+            //Data that shows up on the driver station
+            OP.update();
+            Pose2D op = OP.getPosition();
+            double heading = -op.getHeading(AngleUnit.DEGREES);
+            double currentX = -op.getY(DistanceUnit.INCH);
+            double currentY = op.getX(DistanceUnit.INCH);
+            telemetry.addData("X",currentX);
+            telemetry.addData("Y",currentY);
+            telemetry.addData("Heading",heading);
+            telemetry.addData("Red?",red);
+            telemetry.addData("turretPos",turretServo.getPosition());
+            telemetry.addData("PE",pollenEquation);
+            telemetry.addData("NE",nectarEquation);
             telemetry.update();
         }
     }
