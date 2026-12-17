@@ -54,12 +54,6 @@ public class driveTest extends LinearOpMode {
         backLeft.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
         backRight.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
 
-        OP = hardwareMap.get(GoBildaPinpointDriver.class, "OP");
-        OP.setOffsets(159.4, 88.6, DistanceUnit.MM);
-        OP.setEncoderResolution(GoBildaPinpointDriver.GoBildaOdometryPods.goBILDA_4_BAR_POD);
-        OP.setEncoderDirections(GoBildaPinpointDriver.EncoderDirection.FORWARD, GoBildaPinpointDriver.EncoderDirection.FORWARD);
-        OP.resetPosAndIMU();
-
         waitForStart();
 
         while (opModeIsActive()) {
@@ -83,13 +77,6 @@ public class driveTest extends LinearOpMode {
             backLeft.setPower(backLeftPower / max);
             frontRight.setPower(frontRightPower / max);
             backRight.setPower(backRightPower / max);
-
-            OP.update();
-            Pose2D op = OP.getPosition();
-
-            telemetry.addData("X", -op.getY(DistanceUnit.INCH));
-            telemetry.addData("Y", op.getX(DistanceUnit.INCH));
-            telemetry.update();
         }
     }
 }

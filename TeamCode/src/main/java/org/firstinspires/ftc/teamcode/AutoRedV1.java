@@ -45,6 +45,7 @@ public class AutoRedV1 extends LinearOpMode {
     //type - true = pollen
     //type - false = nectar
     private double tag = 0;
+    private boolean ready = false;
     private double pollenEquation = 2000;
     private double nectarEquation = 1800;
 
@@ -115,6 +116,7 @@ public class AutoRedV1 extends LinearOpMode {
                 huskylens,
                 type,
                 red,
+                ready,
                 pollenEquation,
                 nectarEquation
         );

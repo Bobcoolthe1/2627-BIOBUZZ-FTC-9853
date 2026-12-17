@@ -45,6 +45,7 @@ public class BasicAutoShot extends LinearOpMode {
     //type - true = pollen
     //type - false = nectar
     private double tag = 0;
+    private boolean ready = false;
     private double pollenEquation = 1700;
     private double nectarEquation = 1700;
 
@@ -114,6 +115,7 @@ public class BasicAutoShot extends LinearOpMode {
                 huskylens,
                 type,
                 red,
+                ready,
                 pollenEquation,
                 nectarEquation
         );

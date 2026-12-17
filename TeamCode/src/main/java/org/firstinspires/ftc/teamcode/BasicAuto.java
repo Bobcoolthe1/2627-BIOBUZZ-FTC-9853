@@ -42,6 +42,7 @@ public class BasicAuto extends LinearOpMode {
     private VoltageSensor VS;
     private boolean red = true;
     private boolean type = true;
+    private boolean ready = false;
     //type - true = pollen
     //type - false = nectar
     private double tag = 0;
@@ -114,6 +115,7 @@ public class BasicAuto extends LinearOpMode {
                 huskylens,
                 type,
                 red,
+                ready,
                 pollenEquation,
                 nectarEquation
         );
